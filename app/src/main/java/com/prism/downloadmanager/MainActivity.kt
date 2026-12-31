@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -119,6 +120,15 @@ class MainActivity : ComponentActivity() {
             PrismTheme(themeMode = settings.themeMode, accentColor = settings.accentColor) {
                 val colors = LocalPrismColors.current
                 val detailItem = openedDetailId?.let { id -> downloads.firstOrNull { it.id == id } }
+
+                // Prevent phone back button from exiting the app when on Details or another tab
+                // (BrowserSnifferScreen's own BackHandler takes priority while WebView can go back)
+                BackHandler(enabled = detailItem != null) {
+                    openedDetailId = null
+                }
+                BackHandler(enabled = detailItem == null && currentTab != 0) {
+                    currentTab = 0
+                }
 
                 Column(
                     modifier = Modifier

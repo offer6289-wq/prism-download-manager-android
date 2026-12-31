@@ -302,7 +302,7 @@ class PrismDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null,
                 showNotifications = o.optBoolean("showNotifications", true),
                 autoCheckHash = o.optBoolean("autoCheckHash", false),
                 compactRows = o.optBoolean("compactRows", false),
-                browserBlockAds = o.optBoolean("browserBlockAds", false),
+                browserBlockAds = o.optBoolean("browserBlockAds", true),
                 browserDesktopMode = o.optBoolean("browserDesktopMode", false),
                 sortOrder = runCatching { SortOrder.valueOf(o.optString("sortOrder", "DATE_DESC")) }.getOrDefault(SortOrder.DATE_DESC)
             )

@@ -4,8 +4,8 @@
 
 ## Download APK
 
-- **Direct APK**: [`dist/Prism-Android-v1.4.5.apk`](dist/Prism-Android-v1.4.5.apk) (12 MB · Android 8.0+ / API 26–35 · v2 signed)
-- **SHA-256**: `24ec66c9b548a21dc547bd76c87bb3ba920f50a6e568dac6bdca5b7bdfe46260` (see [`dist/SHA256SUMS.txt`](dist/SHA256SUMS.txt))
+- **Direct APK**: [`dist/Prism-Android-v1.4.5.apk`](dist/Prism-Android-v1.4.5.apk) (`v1.4.5.1` / build `146` · 11.0 MiB · Android 8.0+ / API 26–35 · v2 signed)
+- **SHA-256**: `08584f606db0e0d91208052937c553faa43a47c841ab66f593c46b368a8ef113` (see [`dist/SHA256SUMS.txt`](dist/SHA256SUMS.txt))
 - **Releases & Builds**: [GitHub Releases](https://github.com/offer6289-wq/prism-download-manager-android/releases) · [Actions Artifacts](https://github.com/offer6289-wq/prism-download-manager-android/actions)
 
 ## Features Included (Android-compatible)

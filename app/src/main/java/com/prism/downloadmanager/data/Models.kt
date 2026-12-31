@@ -232,7 +232,7 @@ data class AppSettings(
     val showNotifications: Boolean = true,
     val autoCheckHash: Boolean = false,
     val compactRows: Boolean = false,
-    val browserBlockAds: Boolean = false,
+    val browserBlockAds: Boolean = true,
     val browserDesktopMode: Boolean = false,
     val sortOrder: SortOrder = SortOrder.DATE_DESC
 )

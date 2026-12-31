@@ -93,4 +93,17 @@ class PrismCoreTests {
         assertEquals("2.0 MB/s", Formatters.formatSpeedAxisMb(2L * 1024L * 1024L))
         assertEquals("0 MB/s", Formatters.formatSpeedAxisMb(0L))
     }
+
+    @Test
+    fun adBlockerBlocksAdsAndAllowsMedia() {
+        assertTrue(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"))
+        assertTrue(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://sub.doubleclick.net/pixel"))
+        assertTrue(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://cdn.adsterra.com/banner.js"))
+        assertTrue(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://example.com/static/popunder.js"))
+        assertTrue(com.prism.downloadmanager.engine.AdBlocker.isBlockedNavigation("intent://spam/#Intent;end"))
+
+        assertFalse(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://github.com/FortoGraphy/prism-download-manager"))
+        assertFalse(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://cdn.example.com/videos/sample.mp4"))
+        assertFalse(com.prism.downloadmanager.engine.AdBlocker.isBlockedUrl("https://cdn.example.com/hls/master.m3u8"))
+    }
 }

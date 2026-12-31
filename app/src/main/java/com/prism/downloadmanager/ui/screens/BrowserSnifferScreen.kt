@@ -1,11 +1,14 @@
 package com.prism.downloadmanager.ui.screens
 
 import android.annotation.SuppressLint
+import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -47,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import com.prism.downloadmanager.data.AppSettings
 import com.prism.downloadmanager.data.DownloadManagerController
 import com.prism.downloadmanager.data.GrabbedLink
+import com.prism.downloadmanager.engine.AdBlocker
 import com.prism.downloadmanager.engine.FileNameResolver
 import com.prism.downloadmanager.ui.components.CategoryIconTile
 import com.prism.downloadmanager.ui.theme.LocalPrismColors
@@ -68,9 +74,11 @@ import com.prism.downloadmanager.util.Formatters
 
 /**
  * Built-in Web Sniffer Browser (Android replacement for Prism's desktop MV3 browser extension).
- * Intercepts file downloads directly into Prism (with cookies, Referer, User-Agent) and
- * sniffs direct video/audio/HLS (.m3u8) URLs loaded by the page.
- * Also leaves Google Photos "Download all" to the browser (Prism v1.4.5 fix #553).
+ * - Built-in Ad Blocker (network request blocking, popup/redirect blocking, cosmetic CSS hiding).
+ * - Proper Android Back Button handling (closes media sheet or navigates WebView back before leaving tab).
+ * - Intercepts file downloads directly into Prism (with cookies, Referer, User-Agent).
+ * - Sniffs direct video/audio/HLS (.m3u8) URLs loaded by the page.
+ * - Leaves Google Photos "Download all" to the browser (Prism v1.4.5 fix #553).
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -83,8 +91,29 @@ fun BrowserSnifferScreen(
     var urlInput by remember { mutableStateOf("https://prismdl.site") }
     var progress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
     var showMediaSheet by remember { mutableStateOf(false) }
+    var blockedAdsCount by remember { mutableIntStateOf(0) }
     val sniffedMedia = remember { mutableStateListOf<GrabbedLink>() }
+
+    val adBlockEnabled by rememberUpdatedState(settings.browserBlockAds)
+
+    // Fix: Phone back button navigates WebView back (or closes media sheet) instead of exiting app!
+    BackHandler(enabled = showMediaSheet || canGoBack) {
+        if (showMediaSheet) {
+            showMediaSheet = false
+        } else if (webViewRef?.canGoBack() == true) {
+            webViewRef?.goBack()
+        } else {
+            canGoBack = false
+        }
+    }
+
+    fun syncHistory(view: WebView?) {
+        canGoBack = view?.canGoBack() == true
+        canGoForward = view?.canGoForward() == true
+    }
 
     fun navigate(raw: String) {
         val trimmed = raw.trim()
@@ -95,25 +124,44 @@ fun BrowserSnifferScreen(
         }
         urlInput = target
         sniffedMedia.clear()
+        blockedAdsCount = 0
         webViewRef?.loadUrl(target)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.bgCanvas)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Address bar + controls
+            // Address bar + navigation + ad blocker shield
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.surfaceBase)
                     .border(0.5.dp, colors.borderSubtle)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                IconButton(
+                    onClick = { webViewRef?.goBack(); syncHistory(webViewRef) },
+                    enabled = canGoBack,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        "Back",
+                        tint = if (canGoBack) colors.textPrimary else colors.textTertiary.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
-                IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Forward", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                IconButton(
+                    onClick = { webViewRef?.goForward(); syncHistory(webViewRef) },
+                    enabled = canGoForward,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowForward,
+                        "Forward",
+                        tint = if (canGoForward) colors.textPrimary else colors.textTertiary.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
                 OutlinedTextField(
                     value = urlInput,
@@ -124,7 +172,38 @@ fun BrowserSnifferScreen(
                     keyboardActions = KeyboardActions(onGo = { navigate(urlInput) }),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(34.dp)) {
+                IconButton(
+                    onClick = {
+                        val next = !settings.browserBlockAds
+                        controller.updateSettings { it.copy(browserBlockAds = next) }
+                        controller.showToast(
+                            if (next) "Ad blocker ON ($blockedAdsCount blocked)" else "Ad blocker OFF"
+                        )
+                        webViewRef?.reload()
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (settings.browserBlockAds && blockedAdsCount > 0) {
+                                Badge(containerColor = colors.success) {
+                                    Text(
+                                        text = if (blockedAdsCount > 99) "99+" else "$blockedAdsCount",
+                                        fontSize = 8.sp
+                                    )
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Rounded.Shield,
+                            "Ad Blocker",
+                            tint = if (settings.browserBlockAds) colors.success else colors.textTertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Rounded.Refresh, "Reload", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                 }
                 IconButton(
@@ -136,7 +215,7 @@ fun BrowserSnifferScreen(
                         } else null
                         webViewRef?.reload()
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
                         Icons.Rounded.DesktopWindows,
@@ -166,25 +245,86 @@ fun BrowserSnifferScreen(
                         this.settings.useWideViewPort = true
                         this.settings.builtInZoomControls = true
                         this.settings.displayZoomControls = false
+                        // Block automatic popup windows (popunders / ad tabs)
+                        this.settings.javaScriptCanOpenWindowsAutomatically = false
+                        this.settings.setSupportMultipleWindows(true)
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                 progress = newProgress
+                                if (newProgress == 100) {
+                                    syncHistory(view)
+                                }
+                            }
+
+                            override fun onCreateWindow(
+                                view: WebView?,
+                                isDialog: Boolean,
+                                isUserGesture: Boolean,
+                                resultMsg: Message?
+                            ): Boolean {
+                                val hit = view?.hitTestResult
+                                val targetUrl = hit?.extra
+                                if (adBlockEnabled) {
+                                    if (targetUrl.isNullOrBlank() || AdBlocker.isBlockedNavigation(targetUrl)) {
+                                        view?.post { blockedAdsCount++ }
+                                        return false
+                                    }
+                                }
+                                // Open legitimate new-tab links inside the same WebView so Back button works cleanly
+                                if (!targetUrl.isNullOrBlank() && Formatters.isValidHttpUrl(targetUrl)) {
+                                    view?.loadUrl(targetUrl)
+                                }
+                                return false
                             }
                         }
 
                         webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                if (!url.isNullOrBlank()) urlInput = url
+                                syncHistory(view)
+                            }
+
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 if (!url.isNullOrBlank()) urlInput = url
+                                syncHistory(view)
+                                if (adBlockEnabled) {
+                                    view?.evaluateJavascript(AdBlocker.COSMETIC_FILTER_JS, null)
+                                }
+                            }
+
+                            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                                super.doUpdateVisitedHistory(view, url, isReload)
+                                if (!url.isNullOrBlank()) urlInput = url
+                                syncHistory(view)
+                            }
+
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val targetUrl = request?.url?.toString() ?: return false
+                                if (adBlockEnabled && AdBlocker.isBlockedNavigation(targetUrl)) {
+                                    view?.post { blockedAdsCount++ }
+                                    return true // block redirect / ad spam scheme
+                                }
+                                return false
                             }
 
                             override fun shouldInterceptRequest(
                                 view: WebView?,
                                 request: WebResourceRequest?
-                            ): android.webkit.WebResourceResponse? {
+                            ): WebResourceResponse? {
                                 val reqUrl = request?.url?.toString() ?: return null
+
+                                // Built-in Ad Blocker: block ads, trackers, and popunders before loading
+                                if (adBlockEnabled && AdBlocker.isBlockedUrl(reqUrl)) {
+                                    view?.post { blockedAdsCount++ }
+                                    return AdBlocker.emptyResponse()
+                                }
+
                                 val lower = reqUrl.substringBefore('?').lowercase()
                                 val isMedia = lower.endsWith(".m3u8") || lower.endsWith(".mp4") ||
                                     lower.endsWith(".webm") || lower.endsWith(".mp3") || lower.endsWith(".m4a")

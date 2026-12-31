@@ -227,6 +227,9 @@ fun SettingsScreen(
             GlassCard {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Capture & Network", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    ToggleRow("Browser ad blocker", "Block ads, trackers, popups & redirect spam in Browser", settings.browserBlockAds) {
+                        controller.updateSettings { s -> s.copy(browserBlockAds = it) }
+                    }
                     ToggleRow("Clipboard URL monitor", "Offer quick-add chip when returning to app", settings.clipboardMonitor) {
                         controller.updateSettings { s -> s.copy(clipboardMonitor = it) }
                     }
