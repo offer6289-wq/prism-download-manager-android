@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Prism</string>
+    <string name="channel_downloads">Active Downloads</string>
+    <string name="channel_completed">Completed Downloads</string>
+    <string name="channel_errors">Download Errors</string>
+</resources>

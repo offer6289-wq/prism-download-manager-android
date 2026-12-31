@@ -1,0 +1,4 @@
+-keep class com.prism.downloadmanager.data.** { *; }
+-keep class com.prism.downloadmanager.engine.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
