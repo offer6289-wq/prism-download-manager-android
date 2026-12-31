@@ -2,6 +2,12 @@
 
 **One beam. Many rays.** — A native Kotlin + Jetpack Compose Android adaptation of [FortoGraphy/prism-download-manager](https://github.com/FortoGraphy/prism-download-manager) `v1.4.5`.
 
+## Download APK
+
+- **Direct APK**: [`dist/Prism-Android-v1.4.5.apk`](dist/Prism-Android-v1.4.5.apk) (12 MB · Android 8.0+ / API 26–35 · v2 signed)
+- **SHA-256**: `24ec66c9b548a21dc547bd76c87bb3ba920f50a6e568dac6bdca5b7bdfe46260` (see [`dist/SHA256SUMS.txt`](dist/SHA256SUMS.txt))
+- **Releases & Builds**: [GitHub Releases](https://github.com/offer6289-wq/prism-download-manager-android/releases) · [Actions Artifacts](https://github.com/offer6289-wq/prism-download-manager-android/actions)
+
 ## Features Included (Android-compatible)
 
 - **Multi-Connection Dynamic Segmentation Engine**
